@@ -1,0 +1,89 @@
+version: "3.9"
+
+services:
+  mysql-service:
+    image: mysql:8.0
+    container_name: mysql-service
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: userdb
+      MYSQL_USER: marco
+      MYSQL_PASSWORD: 123456789
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d
+    networks:
+      - microservices-net
+
+  auth-service:
+    build: ./backend/auth-service
+    container_name: auth-service
+    ports:
+      - "8083:8083"
+    depends_on:
+      - mysql-service
+      - eureka-server
+    networks:
+      - microservices-net
+
+  eureka-server:
+    build: ./backend/eureka-server
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-net
+
+  user-service:
+    build: ./backend/user-service
+    container_name: user-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      - mysql-service
+      - eureka-server
+    networks:
+      - microservices-net
+      # - shared-db-microservices
+
+  order-service:
+    build: ./backend/order-service
+    container_name: order-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      - eureka-server
+    networks:
+      - microservices-net
+
+  api-gateway:
+      build: ./backend/api-gateway
+      container_name: api-gateway
+      ports:
+        - "8080:8080"
+      depends_on:
+        - eureka-server
+      networks:
+        - microservices-net
+
+  user:
+    build: ./frontend/user
+    container_name: user-app
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api-gateway
+
+volumes:
+  mysql_data:
+
+networks:
+  shared-db-microservices:
+    external: true
+  microservices-net:
+    driver: bridge
+
+
